@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+    <meta charset="UTF-8">
+    <title>Väga huvitav auto mäng</title>
+    <style>
+        body { background: #222; }
+        canvas { display: block; margin: 40px auto; background: #333; border: 3px solid #fff; }
+        #ui { text-align: center; margin-top: 20px; }
+        button { font-size: 18px; padding: 8px 24px; }
+    </style>
+</head>
+<body>
+<canvas id="gameCanvas" width="480" height="640"></canvas>
+<div id="ui">
+    <button id="startBtn">Alusta uuesti</button>
+    <div id="scoreBoard">Parim: 0</div>
+</div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
+
+// Teeraja jooned
+let roadLines = [];
+for (let i = 0; i < 8; i++) {
+    roadLines.push({ x: WIDTH/2 - 5, y: i * 80, w: 10, h: 40 });
+}
+
+class Car {
+    constructor() {
+        this.width = 50;
+        this.height = 80;
+        this.x = WIDTH / 2 - this.width / 2;
+        this.y = HEIGHT - this.height - 20;
+        this.speed = 8;
+        this.color = '#0ff';
+    }
+    draw() {
+        ctx.save();
+        ctx.shadowColor = '#0ff';
+        ctx.shadowBlur = 20;
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+        ctx.restore();
+    }
+    move(dir) {
+        if (dir === 'left' && this.x > 0) this.x -= this.speed;
+        if (dir === 'right' && this.x + this.width < WIDTH) this.x += this.speed;
+    }
+}
+
+class Obstacle {
+    constructor(speed) {
+        this.width = 50 + Math.random()*30;
+        this.height = 50;
+        this.x = Math.random() * (WIDTH - this.width);
+        this.y = -this.height;
+        this.speed = speed;
+        this.color = ['#f00','#ff0','#0f0','#0ff','#f0f'][Math.floor(Math.random()*5)];
+    }
+    draw() {
+        ctx.save();
+        ctx.shadowColor = this.color;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+        ctx.restore();
+    }
+    update() {
+        this.y += this.speed;
+    }
+}
+
+let car, obstacles, score, bestScore, gameOver, obstacleTimer, obstacleSpeed;
+function resetGame() {
+    car = new Car();
+    obstacles = [];
+    score = 0;
+    gameOver = false;
+    obstacleTimer = 0;
+    obstacleSpeed = 4;
+    document.getElementById('scoreBoard').textContent = 'Parim: ' + (bestScore||0);
+    gameLoop();
+}
+bestScore = 0;
+
+function drawRoadLines() {
+    ctx.fillStyle = '#fff';
+    for (let line of roadLines) {
+        ctx.fillRect(line.x, line.y, line.w, line.h);
+    }
+}
+function updateRoadLines() {
+    for (let line of roadLines) {
+        line.y += 10;
+        if (line.y > HEIGHT) line.y = -line.h;
+    }
+}
+
+function drawScore() {
+    ctx.fillStyle = '#fff';
+    ctx.font = '24px Arial';
+    ctx.fillText('Punktid: ' + score, 10, 30);
+}
+
+function checkCollision(a, b) {
+    return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+    );
+}
+
+function gameLoop() {
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    drawRoadLines();
+    updateRoadLines();
+    car.draw();
+    drawScore();
+
+    obstacleTimer++;
+    if (obstacleTimer > 40) {
+        obstacles.push(new Obstacle(obstacleSpeed));
+        obstacleTimer = 0;
+        if (obstacleSpeed < 15) obstacleSpeed += 0.1; // kiirenda
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        obstacles[i].update();
+        obstacles[i].draw();
+        if (checkCollision(car, obstacles[i])) {
+            gameOver = true;
+        }
+        if (obstacles[i].y > HEIGHT) {
+            obstacles.splice(i, 1);
+            score++;
+            if (score > bestScore) bestScore = score;
+            document.getElementById('scoreBoard').textContent = 'Parim: ' + bestScore;
+        }
+    }
+
+    if (!gameOver) {
+        requestAnimationFrame(gameLoop);
+    } else {
+        ctx.save();
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, HEIGHT/2-80, WIDTH, 160);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#fff';
+        ctx.font = '48px Arial';
+        ctx.fillText('Mäng läbi!', WIDTH / 2 - 120, HEIGHT / 2);
+        ctx.font = '32px Arial';
+        ctx.fillText('Punktid: ' + score, WIDTH / 2 - 70, HEIGHT / 2 + 50);
+        ctx.restore();
+    }
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowLeft') car.move('left');
+    if (e.key === 'ArrowRight') car.move('right');
+});
+
+document.getElementById('startBtn').onclick = function() {
+    resetGame();
+};
+
+resetGame();
+</script>
+</body>
+</html>
